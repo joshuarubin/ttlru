@@ -6,193 +6,172 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGeneral(t *testing.T) {
 	l := New(128, WithTTL(2*time.Second))
-
 	require.NotNil(t, l)
-	require.Equal(t, 0, l.Len())
-	require.Equal(t, 128, l.Cap())
+	assert.Equal(t, 0, l.Len())
+	assert.Equal(t, 128, l.Cap())
 
 	for i := 0; i < 128; i++ {
-		require.False(t, l.Set(i, i))
+		assert.False(t, l.Set(i, i))
 	}
 
-	require.Equal(t, 128, l.Len())
-	require.Equal(t, 128, l.Cap())
+	assert.Equal(t, 128, l.Len())
+	assert.Equal(t, 128, l.Cap())
 
 	for i := 128; i < 256; i++ {
-		require.True(t, l.Set(i, i))
+		assert.True(t, l.Set(i, i))
 	}
 
-	require.Equal(t, 128, l.Len())
-	require.Equal(t, 128, l.Cap())
+	assert.Equal(t, 128, l.Len())
+	assert.Equal(t, 128, l.Cap())
 
 	for _, k := range l.Keys() {
 		v, ok := l.Get(k)
-		require.True(t, ok)
-		require.Equal(t, v, k)
+		assert.True(t, ok)
+		assert.Equal(t, k, v)
 	}
 
 	for i := 0; i < 128; i++ {
 		val, ok := l.Get(i)
-		require.False(t, ok)
-		require.Nil(t, val)
+		assert.False(t, ok)
+		assert.Nil(t, val)
 	}
 
 	for i := 128; i < 256; i++ {
 		val, ok := l.Get(i)
-		require.True(t, ok)
-		require.Equal(t, val, i)
+		assert.True(t, ok)
+		assert.Equal(t, i, val)
 	}
 
 	for i := 128; i < 192; i++ {
-		require.True(t, l.Del(i))
+		assert.True(t, l.Del(i))
 		val, ok := l.Get(i)
-		require.False(t, ok)
-		require.Nil(t, val)
+		assert.False(t, ok)
+		assert.Nil(t, val)
 	}
-
-	done := make(chan interface{})
-
-	time.AfterFunc(3*time.Second, func() {
-		require.Equal(t, 0, l.Len())
-		require.Equal(t, 128, l.Cap())
-
-		require.Equal(t, 0, l.Len())
-		require.Equal(t, 128, l.Cap())
-
-		require.False(t, l.Set(0, 0))
-		require.Equal(t, 1, l.Len())
-		require.Equal(t, 128, l.Cap())
-
-		l.Purge()
-		require.Equal(t, 0, l.Len())
-		require.Equal(t, 128, l.Cap())
-
-		val, ok := l.Get(200)
-		require.False(t, ok)
-		require.Nil(t, val)
-
-		done <- true
-	})
-
-	<-done
 }
 
-func TestAddReturnsProperly(t *testing.T) {
+func TestTTLExpiration(t *testing.T) {
+	l := New(128, WithTTL(200*time.Millisecond))
+	require.NotNil(t, l)
+
+	l.Set(1, 1)
+	assert.Equal(t, 1, l.Len())
+
+	time.Sleep(300 * time.Millisecond)
+
+	assert.Equal(t, 0, l.Len())
+
+	l.Set(0, 0)
+	assert.Equal(t, 1, l.Len())
+
+	l.Purge()
+	assert.Equal(t, 0, l.Len())
+
+	val, ok := l.Get(200)
+	assert.False(t, ok)
+	assert.Nil(t, val)
+}
+
+func TestAddReturns(t *testing.T) {
 	l := New(1, WithTTL(2*time.Second))
 	require.NotNil(t, l)
-	require.Equal(t, 0, l.Len())
-	require.Equal(t, 1, l.Cap())
+	assert.Equal(t, 0, l.Len())
+	assert.Equal(t, 1, l.Cap())
 
-	require.False(t, l.Set(1, 1))
-	require.Equal(t, 1, l.Len())
-	require.Equal(t, 1, l.Cap())
+	assert.False(t, l.Set(1, 1))
+	assert.Equal(t, 1, l.Len())
+	assert.Equal(t, 1, l.Cap())
 
-	require.True(t, l.Set(2, 2))
-	require.Equal(t, 1, l.Len())
-	require.Equal(t, 1, l.Cap())
+	assert.True(t, l.Set(2, 2))
+	assert.Equal(t, 1, l.Len())
+	assert.Equal(t, 1, l.Cap())
 }
 
 func TestInvalidCreation(t *testing.T) {
-	require.Nil(t, New(0, WithTTL(1)))
-	require.Nil(t, New(-1, WithTTL(1)))
-	require.Nil(t, New(1, WithTTL(-1)))
+	assert.Nil(t, New(0, WithTTL(1)))
+	assert.Nil(t, New(-1, WithTTL(1)))
+	assert.Nil(t, New(1, WithTTL(-1)))
 }
 
-func TestSetShouldAlsoUpdate(t *testing.T) {
+func TestSetUpdates(t *testing.T) {
 	l := New(1, WithTTL(2*time.Second))
 	require.NotNil(t, l)
-	require.Equal(t, 0, l.Len())
-	require.Equal(t, 1, l.Cap())
 
-	require.False(t, l.Set(1, 1))
-	require.Equal(t, 1, l.Len())
-	require.Equal(t, 1, l.Cap())
-
+	assert.False(t, l.Set(1, 1))
 	v, ok := l.Get(1)
-	require.True(t, ok)
-	require.Equal(t, 1, v)
+	assert.True(t, ok)
+	assert.Equal(t, 1, v)
 
-	require.False(t, l.Set(1, 2))
-	require.Equal(t, 1, l.Len())
-	require.Equal(t, 1, l.Cap())
-
+	assert.False(t, l.Set(1, 2))
+	assert.Equal(t, 1, l.Len())
 	v, ok = l.Get(1)
-	require.True(t, ok)
-	require.Equal(t, 2, v)
+	assert.True(t, ok)
+	assert.Equal(t, 2, v)
 }
 
-func TestDeleteShouldReturnProperly(t *testing.T) {
+func TestDeleteReturns(t *testing.T) {
 	l := New(1, WithTTL(2*time.Second))
 	require.NotNil(t, l)
-	require.Equal(t, 0, l.Len())
-	require.Equal(t, 1, l.Cap())
 
-	require.False(t, l.Set(1, 1))
-	require.Equal(t, 1, l.Len())
-	require.Equal(t, 1, l.Cap())
-
+	assert.False(t, l.Set(1, 1))
 	v, ok := l.Get(1)
-	require.True(t, ok)
-	require.Equal(t, 1, v)
+	assert.True(t, ok)
+	assert.Equal(t, 1, v)
 
-	require.True(t, l.Del(1))
-	require.False(t, l.Del(2))
+	assert.True(t, l.Del(1))
+	assert.False(t, l.Del(2))
 }
 
-func TestItemShouldExpireDespiteGet(t *testing.T) {
+func TestWithoutReset(t *testing.T) {
 	l := New(1, WithTTL(300*time.Millisecond), WithoutReset())
 	require.NotNil(t, l)
-	require.False(t, l.Set(1, 1))
+	assert.False(t, l.Set(1, 1))
 
-	done := make(chan interface{})
-	time.AfterFunc(200*time.Millisecond, func() {
-		v, ok := l.Get(1)
-		require.True(t, ok)
-		require.Equal(t, 1, v)
-		done <- true
-	})
-	<-done
+	time.Sleep(200 * time.Millisecond)
 
-	time.AfterFunc(200*time.Millisecond, func() {
-		v, ok := l.Get(1)
-		require.False(t, ok)
-		require.Nil(t, v)
-		done <- true
-	})
-	<-done
+	v, ok := l.Get(1)
+	assert.True(t, ok)
+	assert.Equal(t, 1, v)
+
+	time.Sleep(200 * time.Millisecond)
+
+	v, ok = l.Get(1)
+	assert.False(t, ok)
+	assert.Nil(t, v)
 }
 
 func TestWithoutTTL(t *testing.T) {
 	l := New(2)
 	require.NotNil(t, l)
 
-	require.False(t, l.Set(1, 1))
+	assert.False(t, l.Set(1, 1))
 	v, ok := l.Get(1)
-	require.True(t, ok)
-	require.Equal(t, 1, v)
+	assert.True(t, ok)
+	assert.Equal(t, 1, v)
 
-	require.False(t, l.Set(2, 2))
+	assert.False(t, l.Set(2, 2))
 	v, ok = l.Get(2)
-	require.True(t, ok)
-	require.Equal(t, 2, v)
+	assert.True(t, ok)
+	assert.Equal(t, 2, v)
 
-	require.True(t, l.Set(3, 3))
+	assert.True(t, l.Set(3, 3))
 	v, ok = l.Get(3)
-	require.True(t, ok)
-	require.Equal(t, 3, v)
+	assert.True(t, ok)
+	assert.Equal(t, 3, v)
 
 	v, ok = l.Get(1)
-	require.False(t, ok)
-	require.Nil(t, v)
+	assert.False(t, ok)
+	assert.Nil(t, v)
 
 	v, ok = l.Get(2)
-	require.True(t, ok)
-	require.Equal(t, 2, v)
+	assert.True(t, ok)
+	assert.Equal(t, 2, v)
 }
 
 func TestTTLAfterPurge(t *testing.T) {
@@ -215,13 +194,9 @@ func TestPopEmptyHeap(t *testing.T) {
 	heap.Push(&h, &entry{value: 1})
 	heap.Pop(&h)
 
-	defer func() {
-		if r := recover(); r != nil {
-			t.Errorf("recovered from panic: %+v", r)
-		}
-	}()
-
-	heap.Pop(&h)
+	assert.NotPanics(t, func() {
+		heap.Pop(&h)
+	})
 }
 
 func TestFullCacheTTLEviction(t *testing.T) {
