@@ -1,2 +1,5 @@
-/vendor/
+.claude/
 .idea/
+/coverage.out
+/coverage_review.out
+/vendor/

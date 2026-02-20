@@ -1,4 +1,4 @@
-module github.com/joshuarubin/ttlru
+module github.com/joshuarubin/ttlru/v2
 
 go 1.25.6
 
